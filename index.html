@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Arrête le chrono invisible pile au bon moment. Un défi par jour, un classement pour tous.">
+<meta property="og:title" content="Pile Poil">
+<meta property="og:description" content="Arrête le chrono invisible pile au bon moment. Un défi par jour, un classement pour tous.">
+<meta name="theme-color" content="#ffd93d">
+<title>Pile Poil</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700&family=Unbounded:wght@600;800&display=swap">
+<style>
+/* Une colonne : manches, cible, gros bouton de chrono, verdict */
+:root{--bg:#ffd93d;--fg:#17135c;--panel:#fff6c9;--accent:#3a2fd6;--on:#fff;--hot:#b81e4a;--display:'Unbounded',system-ui,sans-serif;--body:'Figtree',system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#13104a;--fg:#fff3b8;--panel:#221d6e;--accent:#ffd93d;--on:#17135c;--hot:#ff8aa8;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#13104a;--fg:#fff3b8;--panel:#221d6e;--accent:#ffd93d;--on:#17135c;--hot:#ff8aa8;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:500 16px/1.45 var(--body)}
+main{box-sizing:border-box;max-width:440px;margin:auto;padding-block:18px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center}
+header{width:100%;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+h1{font:800 22px var(--display);margin:0}
+p{margin:0}
+#rounds{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:100%}
+#rounds span{border:2px solid var(--fg);border-radius:8px;padding:4px 0;font-weight:700;font-variant-numeric:tabular-nums}
+#rounds .done{background:var(--fg);color:var(--bg)}
+#rounds .now{background:var(--panel)}
+.target{font:800 clamp(44px,15vw,66px)/1.1 var(--display);font-variant-numeric:tabular-nums}
+#pad{width:min(72vw,270px);aspect-ratio:1;border-radius:50%;border:0;background:var(--accent);color:var(--on);font:800 26px/1.25 var(--display);cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;box-shadow:0 10px 0 var(--fg);font-variant-numeric:tabular-nums;padding:12px}
+#pad:active{transform:translateY(7px);box-shadow:0 3px 0 var(--fg)}
+button:focus-visible{outline:4px solid var(--hot);outline-offset:5px}
+#msg{min-height:3em;font-weight:700;font-size:18px}
+.btn{font:700 17px var(--body);background:var(--accent);color:var(--on);border:0;border-radius:12px;padding:14px 20px;cursor:pointer;width:100%}
+.btn.alt{background:transparent;color:var(--fg);border:2px solid var(--fg)}
+#end{width:100%;display:flex;flex-direction:column;gap:14px;align-items:center}
+textarea{box-sizing:border-box;width:100%;height:116px;resize:none;border:0;border-radius:12px;background:var(--panel);color:var(--fg);font:700 16px/1.5 var(--body);padding:10px;text-align:center}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:6px 2px;border-bottom:1px solid var(--fg)}
+small{font-size:14px}
+[hidden]{display:none!important}
+#board{width:100%;display:flex;flex-direction:column;gap:10px;background:var(--panel);border-radius:12px;padding:14px;box-sizing:border-box}
+h2{font:800 17px var(--display);margin:0}
+#list{list-style:none;margin:0;padding:0;max-height:320px;overflow-y:auto}
+#list li{display:flex;gap:10px;padding:7px 4px;border-bottom:1px solid var(--fg);font-variant-numeric:tabular-nums}
+#list li.me{background:var(--accent);color:var(--on);border-radius:8px;font-weight:700}
+#list .who{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere}
+#form{display:flex;flex-direction:column;gap:8px}
+#pseudo{box-sizing:border-box;width:100%;font:700 16px var(--body);padding:12px;border-radius:10px;border:2px solid var(--fg);background:var(--bg);color:var(--fg)}
+@media (prefers-reduced-motion:reduce){#pad:active{transform:none}}
+</style>
+<style>body{margin:0}</style>
+</head>
+<body>
+<main>
+<header><h1>Pile Poil</h1><strong id="day"></strong></header>
+<div id="rounds" aria-label="Les 5 manches"></div>
+<section id="play">
+  <p id="label">Arrête le chrono à</p>
+  <p class="target" id="target"></p>
+</section>
+<button id="pad" type="button">Démarrer</button>
+<p id="msg" aria-live="polite">Le chrono disparaît après 1 seconde. Compte dans ta tête.</p>
+<div id="end" hidden>
+  <p>Ton score</p>
+  <p class="target" id="total"></p>
+  <p id="verdict"></p>
+  <table><thead><tr><th>Cible</th><th>Toi</th><th>Points</th></tr></thead><tbody id="rows"></tbody></table>
+  <div id="board">
+    <h2>Classement du jour</h2>
+    <p id="status" aria-live="polite">Chargement du classement…</p>
+    <ol id="list"></ol>
+    <form id="form" hidden>
+      <input id="pseudo" maxlength="20" placeholder="Ton pseudo" aria-label="Ton pseudo" autocomplete="nickname">
+      <button class="btn" id="send">Entrer au classement</button>
+    </form>
+    <small>Ton pseudo et ton score sont visibles par tous les joueurs.</small>
+  </div>
+  <textarea id="share" readonly aria-label="Résultat à partager"></textarea>
+  <button class="btn" id="copy" type="button">Copier mon défi</button>
+  <button class="btn alt" id="train" type="button">S'entraîner</button>
+  <small id="next"></small>
+</div>
+</main>
+<script src="config.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const KEY='pilepoil';
+const dayNum=()=>{const d=new Date();return Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2026,10,27))/864e5)+1};
+function targetsFor(n){let s=(n*2654435761)>>>0;const r=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296};
+  return [[2,4],[4,6],[3,8],[6,9],[8,12]].map(([a,b])=>Math.round((a+r()*(b-a))*10)/10)}
+const points=(t,v)=>Math.max(0,Math.round(100*(1-Math.abs(v-t)/(t*0.25))));
+const icon=p=>p>=95?'🎯':p>=75?'🟩':p>=45?'🟨':'🟥';
+const fmt=(v,d=2)=>v.toFixed(d).replace('.',',')+' s';
+let store={};try{store=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}};
+let day,targets,times,practice=false,state='ready',t0=0,raf=0,lock=0;
+
+function load(){
+  practice=false;day=dayNum();targets=targetsFor(day);
+  if(store.day!==day){store.day=day;store.times=[];save()}
+  times=Array.isArray(store.times)?store.times.slice(0,5):[];
+  times.length===5?finish():ready();
+}
+function dots(){
+  $('rounds').innerHTML=targets.map((t,i)=>i<times.length?`<span class="done">${points(t,times[i])}</span>`:`<span class="${i===times.length?'now':''}">${i+1}</span>`).join('');
+  $('day').textContent=practice?'Entraînement':'Défi n°'+day;
+}
+function show(end){$('end').hidden=!end;for(const id of['play','pad','msg'])$(id).hidden=end}
+function ready(){
+  state='ready';show(false);dots();
+  $('label').textContent='Arrête le chrono à';
+  $('target').textContent=fmt(targets[times.length],1);
+  $('pad').textContent='Démarrer';
+  $('msg').textContent='Le chrono disparaît après 1 seconde. Compte dans ta tête.';
+}
+function tick(){
+  const e=(performance.now()-t0)/1000;
+  $('pad').innerHTML=(e<1?fmt(e,1):'? ? ?')+'<br>STOP';
+  if(e<1)raf=requestAnimationFrame(tick);
+}
+function press(){
+  const now=performance.now();
+  if(now<lock)return;
+  if(state==='ready'){state='run';t0=now;$('msg').textContent='Touche quand tu penses y être.';tick()}
+  else if(state==='run'){
+    cancelAnimationFrame(raf);
+    const v=(now-t0)/1000,i=times.length,t=targets[i],p=points(t,v),d=v-t;
+    times.push(v);if(!practice){store.times=times;if(times.length===5)record();save()}
+    state='result';lock=now+600;dots();
+    $('label').textContent='Cible : '+fmt(t,1)+'. Ton temps :';
+    $('target').textContent=fmt(v);
+    const gap=Math.abs(d)<0.005?'Exactement pile.':fmt(Math.abs(d))+(d>0?' trop tard.':' trop tôt.');
+    $('msg').textContent=(p>=95?'Pile poil ! ':'')+gap+' +'+p+' points';
+    $('pad').textContent=times.length<5?'Suivant':'Mon score';
+  }else if(state==='result'){times.length<5?ready():finish();lock=now+300}
+}
+function record(){
+  if(store.last===day)return;
+  store.streak=store.last===day-1?(store.streak||0)+1:1;store.last=day;
+  const s=targets.reduce((a,t,i)=>a+points(t,times[i]),0);
+  store.best=Math.max(store.best||0,s);
+}
+function finish(){
+  state='end';show(true);dots();
+  const pts=targets.map((t,i)=>points(t,times[i])),sum=pts.reduce((a,b)=>a+b,0);
+  $('total').textContent=sum+'/500';
+  $('verdict').textContent=(sum>=450?'Horloge suisse.':sum>=350?'Très bon sens du temps.':sum>=220?'Pas mal, ça se travaille.':'Ton horloge interne a besoin de piles.')+(!practice&&store.streak?` Série : ${store.streak} jour${store.streak>1?'s':''}. Record : ${store.best}.`:'');
+  $('rows').innerHTML=targets.map((t,i)=>`<tr><td>${fmt(t,1)}</td><td>${fmt(times[i])}</td><td>${icon(pts[i])} ${pts[i]}</td></tr>`).join('');
+  $('share').value=`Pile Poil ${practice?'(entraînement)':'n°'+day} : ${sum}/500\n${pts.map(icon).join('')}\nTu fais mieux ?${location.protocol.startsWith('http')?'\n'+location.origin+location.pathname:''}`;
+  $('copy').textContent=navigator.share?'Défier mes amis':'Copier mon défi';
+  $('train').textContent=practice?'Nouvel entraînement':"S'entraîner";
+  clock();loadBoard();
+}
+function clock(){
+  if(state!=='end')return;
+  if(dayNum()!==day&&!practice){load();return}
+  const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1)-n,h=Math.floor(m/36e5),mn=Math.ceil((m%36e5)/6e4);
+  $('next').textContent=`Prochain défi dans ${mn===60?h+1:h} h ${String(mn%60).padStart(2,'0')}`;
+}
+$('pad').addEventListener('pointerdown',e=>{if(e.button===0){e.preventDefault();press()}});
+$('pad').addEventListener('click',e=>{if(e.detail===0)press()});
+$('pad').addEventListener('keydown',e=>{if(e.repeat)e.preventDefault()});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!$('pad').hidden){e.preventDefault();if(!e.repeat)press()}});
+document.addEventListener('keyup',e=>{if(e.code==='Space'&&!$('pad').hidden)e.preventDefault()});
+$('copy').onclick=()=>{const a=$('share');if(navigator.share){navigator.share({text:a.value}).catch(()=>{});return}const fail=()=>{a.focus();a.select();$('copy').textContent='Texte sélectionné : copie-le'};
+  try{navigator.clipboard.writeText(a.value).then(()=>$('copy').textContent='Copié ! Envoie-le à tes amis',fail)}catch(e){fail()}};
+$('train').onclick=()=>{practice=true;targets=targetsFor(Math.floor(Math.random()*1e9));times=[];ready()};
+const CFG=window.PILEPOIL||{};
+const ready_=/^https?:\/\//.test(CFG.url||'')&&!!CFG.key&&!CFG.url.includes('VOTRE-PROJET');
+let rows=null,note='',busy=false,seq=0;
+function newId(){const b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');return h.replace(/^(.{8})(.{4})(.{4})(.{4})/,'$1-$2-$3-$4-')}
+if(!store.player){store.player=newId();save()}
+async function rpc(fn,body){
+  const r=await fetch(CFG.url.replace(/\/+$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:CFG.key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
+  if(!r.ok)throw new Error(r.status);
+  const t=await r.text();return t?JSON.parse(t):null;
+}
+async function loadBoard(){
+  if(state!=='end')return;
+  if(!ready_){note='Classement pas encore configuré.';renderBoard();return}
+  const n=++seq;
+  try{const r=await rpc('classement',{p_day:dayNum(),p_player:store.player});if(n!==seq)return;rows=r;note=''}
+  catch(e){if(n!==seq)return;note='Classement injoignable. Nouvel essai dans quelques secondes.'}
+  renderBoard();
+}
+function renderBoard(){
+  const all=rows||[],mine=all.find(r=>r.moi);
+  $('list').replaceChildren(...all.map(r=>{
+    const li=document.createElement('li');if(r.moi)li.className='me';
+    for(const[c,t]of[['',r.rang+'.'],['who',r.pseudo+(r.moi?' (toi)':'')],['',String(r.score)]]){const e=document.createElement('span');e.className=c;e.textContent=t;li.append(e)}
+    return li;
+  }));
+  $('form').hidden=!(rows&&(mine||(!practice&&day===dayNum()&&times.length===5)));
+  $('send').textContent=mine?'Changer mon pseudo':'Entrer au classement';
+  $('send').disabled=busy;
+  if(!$('pseudo').value)$('pseudo').value=store.name||'';
+  const count=all.length?all[0].joueurs:0;
+  $('status').textContent=note||(!rows?'Chargement du classement…':count?count+(count>1?' joueurs':' joueur')+' aujourd’hui':'Personne n’est encore classé aujourd’hui. Ouvre le bal.');
+}
+$('form').addEventListener('submit',async e=>{
+  e.preventDefault();if(busy)return;
+  const name=$('pseudo').value.trim().slice(0,20);
+  if(!name){note='Écris un pseudo pour entrer au classement.';renderBoard();return}
+  const today=dayNum(),official=store.day===today&&Array.isArray(store.times)&&store.times.length===5;
+  if(!official){note='Joue le défi du jour pour entrer au classement.';renderBoard();return}
+  busy=true;note='';renderBoard();
+  try{await rpc('envoyer_score',{p_day:today,p_player:store.player,p_name:name,p_times:store.times});store.name=name;save();busy=false;await loadBoard()}
+  catch(err){busy=false;note='Envoi impossible pour le moment. Réessaie dans un instant.';renderBoard()}
+});
+setInterval(()=>{if(!document.hidden&&!busy)loadBoard()},30000);
+setInterval(clock,15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!practice&&state!=='run'&&dayNum()!==day)load()});
+load();
+})();
+</script>
+</body>
+</html>
